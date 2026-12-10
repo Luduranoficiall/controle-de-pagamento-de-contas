@@ -1,0 +1,35 @@
+"use strict";
+const fs=require("fs"),path=require("path"),assert=require("assert");
+const raiz=path.join(__dirname,"..");
+const html=fs.readFileSync(path.join(raiz,"index.html"),"utf8");
+const i=html.indexOf("/* LOGICA PURA INICIO */"),f=html.indexOf("/* LOGICA PURA FIM */");
+if(i<0||f<=i){console.error("marcadores ausentes");process.exit(1);}
+const L=new Function(html.slice(i,f)+"\nreturn {CATEGORIAS,dataValida,formatarData,adicionarMeses,adicionarDias,diferencaDias,gerarDatas,sanitizarConta,sanitizarLista,gerarSerie,diasAtraso,situacao,soma,resumo,filtrar,ordenar,calendarioMes,escaparCSV,gerarCSV};")();
+let total=0,falhas=0;
+function teste(n,fn){total++;try{fn();console.log("OK "+total+": "+n);}catch(e){falhas++;console.error("FALHOU "+total+": "+n+" | "+e.message);}}
+function conta(id,desc,valor,venc,status,extra){return L.sanitizarConta(Object.assign({id:id,descricao:desc,categoria:"Moradia",valor:valor,vencimento:venc,status:status||"pendente"},extra||{}));}
+const hoje="2026-12-10";
+const lista=[conta("a","Aluguel",1500,"2026-12-05","pendente"),conta("b","Luz",180.50,"2026-12-10","pendente"),conta("c","Internet",119.90,"2026-12-15","pendente"),conta("d","Água",90,"2026-12-08","pago",{dataPagamento:"2026-12-08",comprovante:"Pix protocolo 123"}),conta("e","Antiga",200,"2026-11-20","pendente"),conta("f","Janeiro",300,"2027-01-05","pendente")];
+
+teste("datas reais, bissexto e impossíveis",()=>{assert(L.dataValida("2024-02-29"));assert(!L.dataValida("2026-02-29"));assert(!L.dataValida("2026-13-01"));assert(!L.dataValida("10/12/2026"));assert.strictEqual(L.formatarData("2026-12-10"),"10/12/2026");});
+teste("sanitização aceita e arredonda centavos",()=>{const c=conta("x","  Luz  ",10.456,"2026-12-01");assert.strictEqual(c.descricao,"Luz");assert.strictEqual(c.valor,10.46);});
+teste("sanitização rejeita inválidos",()=>{assert.strictEqual(conta("1","",10,"2026-12-01"),null);assert.strictEqual(conta("2","X",0,"2026-12-01"),null);assert.strictEqual(conta("3","X",10,"2026-02-30"),null);assert.strictEqual(L.sanitizarConta({id:"4",descricao:"X",categoria:"Inventada",valor:10,vencimento:"2026-12-01",status:"pendente"}),null);assert.strictEqual(conta("5","X",10,"2026-12-01","talvez"),null);assert.strictEqual(L.sanitizarConta(null),null);});
+teste("lista remove corrompidos e ids repetidos, persistência JSON volta igual",()=>{const limpa=L.sanitizarLista([lista[0],lista[0],null,42,lista[1]]);assert.strictEqual(limpa.length,2);assert.deepStrictEqual(L.sanitizarLista(JSON.parse(JSON.stringify(lista))),lista);assert.deepStrictEqual(L.sanitizarLista("quebrado"),[]);});
+teste("pendente não guarda data de pagamento",()=>{assert.strictEqual(conta("p","X",10,"2026-12-01","pendente",{dataPagamento:"2026-12-01"}).dataPagamento,"");});
+teste("recorrência mensal prende dia 31 em fevereiro e volta",()=>{assert.deepStrictEqual(L.gerarDatas("2026-01-31","mensal",4),["2026-01-31","2026-02-28","2026-03-31","2026-04-30"]);});
+teste("fevereiro bissexto e anual",()=>{assert.deepStrictEqual(L.gerarDatas("2024-02-29","anual",3),["2024-02-29","2025-02-28","2026-02-28"]);assert.strictEqual(L.adicionarMeses("2024-01-31",1),"2024-02-29");});
+teste("virada de mês e de ano",()=>{assert.deepStrictEqual(L.gerarDatas("2026-11-30","mensal",3),["2026-11-30","2026-12-30","2027-01-30"]);assert.strictEqual(L.adicionarDias("2026-12-31",1),"2027-01-01");});
+teste("semanal, trimestral e teto de 36 sem fantasma infinito",()=>{assert.deepStrictEqual(L.gerarDatas("2026-12-28","semanal",2),["2026-12-28","2027-01-04"]);assert.strictEqual(L.gerarDatas("2026-01-15","trimestral",3)[2],"2026-07-15");assert.strictEqual(L.gerarDatas("2026-01-01","mensal",999).length,36);assert.strictEqual(L.gerarDatas("2026-01-01","nenhuma",12).length,1);});
+teste("série gera só o pedido, futuras pendentes e sem comprovante copiado",()=>{let n=0;const base=conta("s","Aluguel",1500,"2026-12-05","pago",{dataPagamento:"2026-12-05",comprovante:"Pix 1",recorrencia:"mensal"});const s=L.gerarSerie(base,3,()=>"s"+(++n));assert.strictEqual(s.length,3);assert.strictEqual(s[1].status,"pendente");assert.strictEqual(s[1].comprovante,"");assert.strictEqual(s[2].vencimento,"2027-02-05");assert(s.every(c=>c.serie==="s"));});
+teste("atrasos com dias, vence hoje e pago nunca atrasa",()=>{assert.strictEqual(L.diasAtraso(lista[0],hoje),5);assert.strictEqual(L.situacao(lista[1],hoje),"hoje");assert.strictEqual(L.diasAtraso(lista[3],hoje),0);assert.strictEqual(L.diferencaDias("2026-02-28","2026-03-01"),1);});
+teste("resumo de totais",()=>{const r=L.resumo(lista,hoje);assert.strictEqual(r.atrasado,1700);assert.strictEqual(r.maiorAtraso,20);assert.strictEqual(r.pendenteMes,1800.40);assert.strictEqual(r.pagoMes,90);assert.strictEqual(r.proximos,300.40);assert.strictEqual(r.qtdAtrasadas,2);});
+teste("filtros combinados e busca por comprovante",()=>{assert.strictEqual(L.filtrar(lista,{periodo:"mes",status:"atrasado",categoria:"todas",busca:""},hoje).length,1);assert.strictEqual(L.filtrar(lista,{periodo:"tudo",status:"todos",categoria:"todas",busca:"protocolo"},hoje)[0].id,"d");assert.strictEqual(L.filtrar(lista,{periodo:"ano",status:"todos",categoria:"todas",busca:""},hoje).length,5);});
+teste("calendário mensal posiciona dias e contas",()=>{const cal=L.calendarioMes(lista,2026,12);const dias=cal.filter(Boolean);assert.strictEqual(dias.length,31);assert.strictEqual(dias.find(c=>c.dia===5).contas[0].id,"a");assert.strictEqual(cal.findIndex(c=>c&&c.dia===1),2);assert.strictEqual(L.calendarioMes([],2024,2).filter(Boolean).length,29);});
+teste("ordenação não muda a lista original",()=>{const copia=lista.slice();assert.strictEqual(L.ordenar(lista)[0].id,"e");assert.deepStrictEqual(lista,copia);});
+teste("CSV brasileiro, escape e fórmula neutralizada",()=>{const csv=L.gerarCSV([conta("z",'Luz; "casa"',10.5,"2026-12-05")],hoje);assert(csv.includes("10,50"));assert(csv.includes('"Luz; ""casa"""'));assert(csv.includes("atrasado;5"));assert.strictEqual(L.escaparCSV("=2+2"),"'=2+2");});
+teste("preço visível a partir de, WhatsApp oficial e CNPJ",()=>{assert(html.includes("a partir de <strong>R$ 77</strong>"));assert(html.includes("https://wa.me/5512996262600"));assert(html.includes("65.222.435/0001-26"));});
+teste("CSP, sem recurso externo e localStorage",()=>{assert(html.includes("default-src 'none'"));assert(!/<script[^>]+src=|<link[^>]+href=|https?:\/\/(?!wa\.me|www\.luduranoficiall\.com)/.test(html));assert(html.includes("localStorage"));});
+teste("ids da tela existem e render usa textContent",()=>{["calendario","form-conta","corpo-tabela","btn-csv","btn-imprimir","campo-comprovante","campo-ocorrencias"].forEach(id=>assert(html.includes('id="'+id+'"'),id));assert(!html.includes("innerHTML"));});
+teste("zero travessões em produto e docs",()=>{const arquivos=["index.html","README.md","docs/arquitetura.md"];arquivos.forEach(a=>{const t=fs.readFileSync(path.join(raiz,a),"utf8");assert(!/[—–]/.test(t),a);});});
+console.log("\n"+(total-falhas)+"/"+total+" testes passaram");
+process.exit(falhas?1:0);

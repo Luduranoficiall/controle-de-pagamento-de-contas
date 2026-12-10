@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Controle de Pagamento de Contas · Luduranoficiall</title>
+<meta name="description" content="Calendário mensal de pagamentos, contas recorrentes controladas, atrasos com dias contados, comprovante anotado, filtros, CSV e PDF. Seus dados ficam salvos apenas no seu aparelho.">
+<style>
+:root{--preto:#0a0a0a;--preto2:#121212;--preto3:#1b1b1b;--dourado:#d4af37;--claro:#e8c96a;--escuro:#9a7b24;--texto:#f2ead2;--suave:#b8b09a;--borda:#2c2617;--verde:#7fb069;--vermelho:#e07a7f}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--preto);color:var(--texto);font-family:"Segoe UI",system-ui,-apple-system,Arial,sans-serif;line-height:1.5}
+.faixa{height:4px;background:linear-gradient(90deg,var(--escuro),var(--dourado),var(--claro),var(--dourado))}
+.topo{max-width:1040px;margin:0 auto;padding:28px 18px 6px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.marca{font-size:.72rem;letter-spacing:.4em;text-transform:uppercase;color:var(--dourado)}
+h1{font-size:1.9rem;color:#fff;margin-top:6px}h1 span{color:var(--dourado)}
+.preco{margin-top:8px;color:var(--suave)}.preco strong{color:var(--dourado);font-size:1.15rem}
+.voltar{color:var(--suave);text-decoration:none;font-size:.88rem;border:1px solid var(--borda);padding:8px 14px;border-radius:10px}
+main{max-width:1040px;margin:0 auto;padding:18px}
+.cartoes{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:20px}
+.cartao,.painel{background:var(--preto2);border:1px solid var(--borda);border-radius:14px;padding:18px}
+.rotulo{font-size:.74rem;letter-spacing:.16em;text-transform:uppercase;color:var(--suave)}
+.valor{font-size:1.45rem;font-weight:700;margin-top:6px;color:#fff;overflow-wrap:anywhere}
+.detalhe{font-size:.82rem;color:var(--suave)}
+.vermelho .valor{color:var(--vermelho)}.destaque .valor{color:var(--dourado)}.verde .valor{color:var(--verde)}
+.painel{margin-bottom:20px}.painel h2{font-size:1.05rem;color:#fff;margin-bottom:8px}
+.ajuda{font-size:.88rem;color:var(--suave);margin-bottom:14px}
+.linha{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.campo{flex:1 1 150px}.campo-grande{flex:2 1 220px}
+label{font-size:.74rem;letter-spacing:.1em;text-transform:uppercase;color:var(--suave);display:block;margin-bottom:5px}
+input,select{background:var(--preto3);border:1px solid var(--borda);border-radius:10px;color:var(--texto);padding:11px 12px;font-size:.95rem;width:100%;color-scheme:dark}
+:focus-visible{outline:2px solid var(--dourado);outline-offset:2px}
+button{cursor:pointer;border-radius:10px;font-size:.92rem;font-weight:700}
+.btn-principal{background:var(--dourado);color:#141414;border:none;padding:12px 20px}
+.btn-acao,.btn-cancelar{background:transparent;color:var(--dourado);border:1px solid var(--dourado);padding:11px 16px}
+.btn-cancelar{color:var(--suave);border-color:var(--borda)}
+.acoes{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-bottom:8px}
+.mensagem{min-height:1.4em;font-size:.88rem;color:var(--claro);margin-bottom:12px;text-align:right}
+.cal-topo{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.cal-topo h2{margin:0;text-transform:capitalize}
+.cal-grade{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cal-dia-semana{font-size:.72rem;text-align:center;color:var(--suave);text-transform:uppercase;letter-spacing:.08em;padding:4px 0}
+.cal-celula{min-height:86px;background:var(--preto3);border:1px solid var(--borda);border-radius:10px;padding:6px;overflow:hidden}
+.cal-celula.vazia{background:transparent;border-color:transparent}
+.cal-celula.hoje{border-color:var(--dourado);box-shadow:inset 0 0 0 1px var(--dourado)}
+.cal-numero{font-weight:700;font-size:.85rem;color:#fff}
+.cal-item{display:block;font-size:.68rem;line-height:1.25;margin-top:4px;padding:3px 5px;border-radius:6px;border:1px solid var(--escuro);color:var(--claro);overflow-wrap:anywhere}
+.cal-item.pago{border-color:#3c5a33;color:var(--verde)}
+.cal-item.atrasado{border-color:#7a3438;color:var(--vermelho)}
+.tabela-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.92rem;min-width:780px}
+th{text-align:left;color:var(--suave);font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;padding:8px 6px;border-bottom:1px solid var(--borda)}
+td{padding:10px 6px;border-bottom:1px solid #211d12;vertical-align:top}
+tr.atrasada td{background:rgba(224,122,127,.07)}
+.num{text-align:right;white-space:nowrap}.suave{color:var(--suave)}
+.tag{display:inline-block;font-size:.72rem;border:1px solid var(--borda);border-radius:999px;padding:3px 9px;color:var(--suave);white-space:nowrap}
+.tag-pago{color:var(--verde);border-color:#3c5a33}.tag-atrasado{color:var(--vermelho);border-color:#7a3438;font-weight:700}.tag-hoje{color:var(--claro);border-color:var(--escuro)}
+.acao-btn{background:none;border:none;color:var(--suave);padding:4px 7px;font-size:1rem}
+.acao-btn:hover{color:var(--dourado)}
+.vazio{color:var(--suave);text-align:center;padding:22px 0}
+footer{text-align:center;color:var(--suave);font-size:.82rem;padding:10px 16px 80px}footer strong{color:var(--dourado)}
+@media(max-width:640px){h1{font-size:1.45rem}.cal-celula{min-height:64px;padding:4px}.cal-item{font-size:.58rem;padding:2px 3px}.acoes .btn-acao{flex:1}.mensagem{text-align:left}}
+@media print{body{background:#fff;color:#111}.faixa,.voltar,.acoes,.mensagem,#painel-form,#painel-filtros,.acao-btn,.luduran-whats,.cal-nav{display:none!important}.painel,.cartao,.cal-celula{border:1px solid #ccc;background:#fff}.valor,h1,.painel h2,.cal-numero,td,th{color:#111!important}table{min-width:0}tr.atrasada td{background:#f3f3f3}}
+</style>
+</head>
+<body>
+<div class="faixa"></div>
+<div class="topo">
+<div>
+<div class="marca">Luduranoficiall · Sênior Master</div>
+<h1>Controle de <span>Pagamento de Contas</span></h1>
+<p class="preco">Produto digital a partir de <strong>R$ 77</strong>, pagamento único. Teste a demonstração e fale comigo no WhatsApp para adquirir.</p>
+</div>
+<a class="voltar" href="https://www.luduranoficiall.com/produtos">Voltar para a suíte</a>
+</div>
+<main>
+<section class="cartoes" aria-label="Indicadores de pagamentos">
+<div class="cartao vermelho"><div class="rotulo">Em atraso</div><div class="valor" id="total-atrasado">R$ 0,00</div><div class="detalhe" id="detalhe-atrasado">Nenhuma conta atrasada</div></div>
+<div class="cartao destaque"><div class="rotulo">A pagar neste mês</div><div class="valor" id="total-pendente-mes">R$ 0,00</div><div class="detalhe" id="detalhe-pendente-mes">Nenhuma conta pendente</div></div>
+<div class="cartao verde"><div class="rotulo">Pago neste mês</div><div class="valor" id="total-pago-mes">R$ 0,00</div><div class="detalhe" id="detalhe-pago-mes">Nenhuma conta paga</div></div>
+<div class="cartao"><div class="rotulo">Próximos 7 dias</div><div class="valor" id="total-proximos">R$ 0,00</div><div class="detalhe" id="detalhe-proximos">Nada vencendo na semana</div></div>
+</section>
+<div class="acoes">
+<button class="btn-acao" id="btn-csv" type="button">Exportar CSV dos filtrados</button>
+<button class="btn-acao" id="btn-imprimir" type="button">Imprimir ou salvar em PDF</button>
+</div>
+<p class="mensagem" id="mensagem" role="status" aria-live="polite"></p>
+
+<section class="painel" aria-label="Calendário de pagamentos">
+<div class="cal-topo">
+<button class="btn-acao cal-nav" id="btn-mes-anterior" type="button" aria-label="Mês anterior">Anterior</button>
+<h2 id="cal-titulo">Calendário</h2>
+<button class="btn-acao cal-nav" id="btn-mes-seguinte" type="button" aria-label="Mês seguinte">Seguinte</button>
+</div>
+<p class="ajuda">Cada conta aparece no dia do vencimento. Verde é pago, dourado é pendente e vermelho é atraso. O dia de hoje fica contornado.</p>
+<div class="cal-grade" id="calendario"></div>
+</section>
+
+<section class="painel" id="painel-form">
+<h2 id="titulo-form">Nova conta</h2>
+<p class="ajuda">Na recorrência, você escolhe quantas ocorrências eu gero, de 2 a 36. Eu crio só essas contas, uma por uma, sem lançamento fantasma infinito. Depois você edita ou exclui cada ocorrência como quiser.</p>
+<form id="form-conta">
+<div class="linha">
+<div class="campo-grande"><label for="campo-descricao">Conta</label><input id="campo-descricao" type="text" required maxlength="80" placeholder="Ex.: Aluguel, luz, internet" autocomplete="off"></div>
+<div class="campo"><label for="campo-categoria">Categoria</label><select id="campo-categoria" required></select></div>
+<div class="campo"><label for="campo-valor">Valor (R$)</label><input id="campo-valor" type="number" step="0.01" min="0.01" inputmode="decimal" required placeholder="0,00"></div>
+<div class="campo"><label for="campo-vencimento">Vencimento</label><input id="campo-vencimento" type="date" required></div>
+<div class="campo"><label for="campo-status">Status</label><select id="campo-status"><option value="pendente">Pendente</option><option value="pago">Pago</option></select></div>
+<div class="campo"><label for="campo-recorrencia">Recorrência</label><select id="campo-recorrencia">
+<option value="nenhuma">Não se repete</option><option value="semanal">Semanal</option><option value="mensal">Mensal</option><option value="bimestral">A cada 2 meses</option><option value="trimestral">A cada 3 meses</option><option value="semestral">A cada 6 meses</option><option value="anual">Anual</option>
+</select></div>
+<div class="campo"><label for="campo-ocorrencias">Ocorrências</label><input id="campo-ocorrencias" type="number" min="1" max="36" step="1" value="1"></div>
+<div class="campo"><label for="campo-data-pagamento">Data do pagamento</label><input id="campo-data-pagamento" type="date"></div>
+<div class="campo-grande"><label for="campo-comprovante">Comprovante anotado</label><input id="campo-comprovante" type="text" maxlength="120" placeholder="Ex.: Pix 10/12, código do banco, protocolo" autocomplete="off"></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+<button class="btn-principal" type="submit" id="btn-salvar">Adicionar conta</button>
+<button class="btn-cancelar" type="button" id="btn-cancelar" style="display:none">Cancelar edição</button>
+</div>
+</div>
+</form>
+<p class="ajuda" style="margin-top:12px">O comprovante aqui é uma anotação sua, como código, protocolo ou onde o arquivo está guardado. Eu não faço upload de imagem nem guardo documento em servidor.</p>
+</section>
+
+<section class="painel" id="painel-filtros">
+<h2>Filtros</h2>
+<div class="linha">
+<div class="campo"><label for="filtro-periodo">Período</label><select id="filtro-periodo"><option value="mes">Este mês</option><option value="ano">Este ano</option><option value="tudo" selected>Tudo</option></select></div>
+<div class="campo"><label for="filtro-status">Situação</label><select id="filtro-status"><option value="todos">Todas</option><option value="pendente">Pendentes</option><option value="atrasado">Atrasadas</option><option value="pago">Pagas</option></select></div>
+<div class="campo"><label for="filtro-categoria">Categoria</label><select id="filtro-categoria"></select></div>
+<div class="campo-grande"><label for="filtro-busca">Buscar</label><input id="filtro-busca" type="search" maxlength="80" placeholder="Nome da conta ou comprovante"></div>
+</div>
+</section>
+
+<section class="painel">
+<h2>Contas</h2>
+<p class="ajuda" id="resumo-lista"></p>
+<div class="tabela-wrap"><table>
+<thead><tr><th>Vencimento</th><th>Conta</th><th>Categoria</th><th>Situação</th><th>Comprovante</th><th class="num">Valor</th><th>Ações</th></tr></thead>
+<tbody id="corpo-tabela"></tbody>
+</table></div>
+<p class="vazio" id="vazio" style="display:none">Nenhuma conta aqui ainda. Cadastre a primeira conta acima e ela entra no calendário na hora.</p>
+</section>
+</main>
+<footer>
+<strong>Luduranoficiall</strong> · Eu sou Lucas Duran, fundador da Luduranoficiall. A minha empresa é de São José dos Campos, SP, trabalha 100% home office e atende o Brasil inteiro.<br>
+CNPJ MEI 65.222.435/0001-26 · Seus dados ficam só neste aparelho, sem conta e sem servidor. Exporte o CSV como cópia de segurança.
+</footer>
+<script>
+"use strict";
+/* LOGICA PURA INICIO */
+const CATEGORIAS = ["Moradia","Energia e água","Internet e telefone","Cartão e empréstimo","Transporte","Saúde","Educação","Assinaturas","Impostos e taxas","Fornecedores","Outros"];
+const RECORRENCIAS = ["nenhuma","semanal","mensal","bimestral","trimestral","semestral","anual"];
+const MESES_POR_RECORRENCIA = {mensal:1,bimestral:2,trimestral:3,semestral:6,anual:12};
+function diasNoMes(ano, mes){ return new Date(Date.UTC(ano, mes, 0)).getUTCDate(); }
+function dataValida(s){
+  if(typeof s!=="string") return false;
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s); if(!m) return false;
+  const a=+m[1], me=+m[2], d=+m[3];
+  return a>=1900 && a<=2200 && me>=1 && me<=12 && d>=1 && d<=diasNoMes(a,me);
+}
+function partes(s){ const p=s.split("-"); return {ano:+p[0],mes:+p[1],dia:+p[2]}; }
+function montar(a,me,d){ return String(a).padStart(4,"0")+"-"+String(me).padStart(2,"0")+"-"+String(d).padStart(2,"0"); }
+function formatarData(s){ if(!dataValida(s)) return ""; const p=partes(s); return String(p.dia).padStart(2,"0")+"/"+String(p.mes).padStart(2,"0")+"/"+p.ano; }
+function adicionarMeses(s, n){
+  const p=partes(s); const total=(p.ano*12+(p.mes-1))+n;
+  const ano=Math.floor(total/12), mes=(total%12)+1;
+  return montar(ano, mes, Math.min(p.dia, diasNoMes(ano,mes)));
+}
+function adicionarDias(s, n){
+  const p=partes(s); const d=new Date(Date.UTC(p.ano,p.mes-1,p.dia+n));
+  return montar(d.getUTCFullYear(), d.getUTCMonth()+1, d.getUTCDate());
+}
+function diferencaDias(de, ate){
+  const a=partes(de), b=partes(ate);
+  return Math.round((Date.UTC(b.ano,b.mes-1,b.dia)-Date.UTC(a.ano,a.mes-1,a.dia))/86400000);
+}
+function gerarDatas(inicio, recorrencia, ocorrencias){
+  if(!dataValida(inicio) || !RECORRENCIAS.includes(recorrencia)) return [];
+  let qtd = Math.floor(Number(ocorrencias));
+  if(!Number.isFinite(qtd)) qtd=1;
+  qtd = recorrencia==="nenhuma" ? 1 : Math.min(36, Math.max(1,qtd));
+  const datas=[];
+  for(let i=0;i<qtd;i++){
+    if(recorrencia==="semanal") datas.push(adicionarDias(inicio, i*7));
+    else if(recorrencia==="nenhuma") datas.push(inicio);
+    else datas.push(adicionarMeses(inicio, i*MESES_POR_RECORRENCIA[recorrencia]));
+  }
+  return datas;
+}
+function textoLimpo(v, max){ return typeof v==="string" ? v.trim().slice(0,max) : ""; }
+function sanitizarConta(c){
+  if(!c || typeof c!=="object") return null;
+  const id=textoLimpo(c.id,80), descricao=textoLimpo(c.descricao,80);
+  const valor=Math.round(Number(c.valor)*100)/100;
+  if(!id || !descricao || !CATEGORIAS.includes(c.categoria)) return null;
+  if(!Number.isFinite(valor) || valor<=0 || valor>100000000) return null;
+  if(!dataValida(c.vencimento)) return null;
+  if(c.status!=="pago" && c.status!=="pendente") return null;
+  const dataPagamento = c.dataPagamento ? c.dataPagamento : "";
+  if(dataPagamento && !dataValida(dataPagamento)) return null;
+  return {id:id, descricao:descricao, categoria:c.categoria, valor:valor, vencimento:c.vencimento,
+    status:c.status, dataPagamento:c.status==="pago"?dataPagamento:"",
+    comprovante:textoLimpo(c.comprovante,120),
+    recorrencia:RECORRENCIAS.includes(c.recorrencia)?c.recorrencia:"nenhuma",
+    serie:textoLimpo(c.serie,80)};
+}
+function sanitizarLista(lista){
+  if(!Array.isArray(lista)) return [];
+  const vistos=new Set(), saida=[];
+  for(const item of lista){ const c=sanitizarConta(item); if(c && !vistos.has(c.id)){ vistos.add(c.id); saida.push(c); } }
+  return saida;
+}
+function gerarSerie(base, ocorrencias, criarId){
+  const datas=gerarDatas(base.vencimento, base.recorrencia, ocorrencias);
+  const serie = datas.length>1 ? base.id : "";
+  return datas.map(function(data, i){
+    return sanitizarConta({id:i===0?base.id:criarId(i), descricao:base.descricao, categoria:base.categoria,
+      valor:base.valor, vencimento:data, status:i===0?base.status:"pendente",
+      dataPagamento:i===0?base.dataPagamento:"", comprovante:i===0?base.comprovante:"",
+      recorrencia:base.recorrencia, serie:serie});
+  }).filter(Boolean);
+}
+function diasAtraso(c, hoje){ return c.status==="pendente" ? Math.max(0, diferencaDias(c.vencimento, hoje)) : 0; }
+function situacao(c, hoje){
+  if(c.status==="pago") return "pago";
+  const d=diferencaDias(c.vencimento, hoje);
+  return d>0 ? "atrasado" : (d===0 ? "hoje" : "pendente");
+}
+function soma(lista){ return Math.round(lista.reduce(function(t,c){return t+c.valor;},0)*100)/100; }
+function resumo(lista, hoje){
+  const mes=hoje.slice(0,7);
+  const atrasadas=lista.filter(function(c){return situacao(c,hoje)==="atrasado";});
+  const pendentesMes=lista.filter(function(c){return c.status==="pendente" && c.vencimento.slice(0,7)===mes;});
+  const pagasMes=lista.filter(function(c){return c.status==="pago" && c.vencimento.slice(0,7)===mes;});
+  const limite=adicionarDias(hoje,7);
+  const proximas=lista.filter(function(c){return c.status==="pendente" && c.vencimento>=hoje && c.vencimento<=limite;});
+  return {atrasado:soma(atrasadas), qtdAtrasadas:atrasadas.length,
+    maiorAtraso:atrasadas.reduce(function(m,c){return Math.max(m,diasAtraso(c,hoje));},0),
+    pendenteMes:soma(pendentesMes), qtdPendentesMes:pendentesMes.length,
+    pagoMes:soma(pagasMes), qtdPagasMes:pagasMes.length,
+    proximos:soma(proximas), qtdProximas:proximas.length};
+}
+function filtrar(lista, filtros, hoje){
+  const busca=(filtros.busca||"").trim().toLowerCase();
+  return lista.filter(function(c){
+    if(filtros.periodo==="mes" && c.vencimento.slice(0,7)!==hoje.slice(0,7)) return false;
+    if(filtros.periodo==="ano" && c.vencimento.slice(0,4)!==hoje.slice(0,4)) return false;
+    if(filtros.categoria && filtros.categoria!=="todas" && c.categoria!==filtros.categoria) return false;
+    if(filtros.status==="pago" && c.status!=="pago") return false;
+    if(filtros.status==="pendente" && c.status!=="pendente") return false;
+    if(filtros.status==="atrasado" && situacao(c,hoje)!=="atrasado") return false;
+    if(busca && !(c.descricao+" "+c.comprovante).toLowerCase().includes(busca)) return false;
+    return true;
+  });
+}
+function ordenar(lista){ return lista.slice().sort(function(a,b){ return a.vencimento.localeCompare(b.vencimento) || a.descricao.localeCompare(b.descricao); }); }
+function calendarioMes(lista, ano, mes){
+  const primeiro=new Date(Date.UTC(ano,mes-1,1)).getUTCDay();
+  const total=diasNoMes(ano,mes), porDia={};
+  for(const c of ordenar(lista)){
+    const p=partes(c.vencimento);
+    if(p.ano===ano && p.mes===mes){ if(!porDia[p.dia]) porDia[p.dia]=[]; porDia[p.dia].push(c); }
+  }
+  const celulas=[];
+  for(let i=0;i<primeiro;i++) celulas.push(null);
+  for(let d=1;d<=total;d++) celulas.push({dia:d, data:montar(ano,mes,d), contas:porDia[d]||[]});
+  return celulas;
+}
+function escaparCSV(v){
+  let s=String(v==null?"":v);
+  if(/^[=+\-@\t\r]/.test(s)) s="'"+s;
+  return /[";\n\r]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s;
+}
+function gerarCSV(lista, hoje){
+  const linhas=[["Vencimento","Conta","Categoria","Situação","Dias de atraso","Data do pagamento","Comprovante anotado","Recorrência","Valor"].join(";")];
+  for(const c of ordenar(lista)){
+    linhas.push([formatarData(c.vencimento),c.descricao,c.categoria,situacao(c,hoje),diasAtraso(c,hoje),
+      formatarData(c.dataPagamento),c.comprovante,c.recorrencia,c.valor.toFixed(2).replace(".",",")].map(escaparCSV).join(";"));
+  }
+  return linhas.join("\r\n");
+}
+/* LOGICA PURA FIM */
+
+const CHAVE="luduran-controle-pagamento-contas-v1";
+const $=function(id){return document.getElementById(id);};
+function hojeLocal(){ const d=new Date(); return montar(d.getFullYear(), d.getMonth()+1, d.getDate()); }
+function moeda(v){ return v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"}); }
+function novoId(){ return "c"+Date.now().toString(36)+Math.random().toString(36).slice(2,9); }
+let contas=[];
+try{ contas=sanitizarLista(JSON.parse(localStorage.getItem(CHAVE)||"[]")); }catch(e){ contas=[]; }
+let editando=null;
+const hojeInicial=partes(hojeLocal());
+let calAno=hojeInicial.ano, calMes=hojeInicial.mes;
+function salvar(){ try{ localStorage.setItem(CHAVE, JSON.stringify(contas)); }catch(e){ avisar("O navegador não deixou salvar. Exporte o CSV e libere espaço no aparelho."); } }
+function avisar(t){ $("mensagem").textContent=t; }
+function opcoes(select, valores, primeira){
+  select.textContent="";
+  if(primeira){ const o=document.createElement("option"); o.value=primeira[0]; o.textContent=primeira[1]; select.appendChild(o); }
+  valores.forEach(function(v){ const o=document.createElement("option"); o.value=v; o.textContent=v; select.appendChild(o); });
+}
+opcoes($("campo-categoria"), CATEGORIAS);
+opcoes($("filtro-categoria"), CATEGORIAS, ["todas","Todas"]);
+$("campo-vencimento").value=hojeLocal();
+function filtrosAtuais(){ return {periodo:$("filtro-periodo").value,status:$("filtro-status").value,categoria:$("filtro-categoria").value,busca:$("filtro-busca").value}; }
+function renderizar(){
+  const hoje=hojeLocal(), r=resumo(contas,hoje);
+  $("total-atrasado").textContent=moeda(r.atrasado);
+  $("detalhe-atrasado").textContent=r.qtdAtrasadas?r.qtdAtrasadas+" conta(s), maior atraso de "+r.maiorAtraso+" dia(s)":"Nenhuma conta atrasada";
+  $("total-pendente-mes").textContent=moeda(r.pendenteMes);
+  $("detalhe-pendente-mes").textContent=r.qtdPendentesMes+" conta(s) pendente(s) no mês";
+  $("total-pago-mes").textContent=moeda(r.pagoMes);
+  $("detalhe-pago-mes").textContent=r.qtdPagasMes+" conta(s) paga(s) no mês";
+  $("total-proximos").textContent=moeda(r.proximos);
+  $("detalhe-proximos").textContent=r.qtdProximas+" vencimento(s) até "+formatarData(adicionarDias(hoje,7));
+  const nomeMes=new Date(Date.UTC(calAno,calMes-1,1)).toLocaleDateString("pt-BR",{month:"long",year:"numeric",timeZone:"UTC"});
+  $("cal-titulo").textContent=nomeMes;
+  const cal=$("calendario"); cal.textContent="";
+  ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"].forEach(function(d){ const e=document.createElement("div"); e.className="cal-dia-semana"; e.textContent=d; cal.appendChild(e); });
+  calendarioMes(contas,calAno,calMes).forEach(function(cel){
+    const e=document.createElement("div"); e.className="cal-celula"+(cel?"":" vazia");
+    if(cel){
+      if(cel.data===hoje) e.classList.add("hoje");
+      const n=document.createElement("div"); n.className="cal-numero"; n.textContent=cel.dia; e.appendChild(n);
+      cel.contas.forEach(function(c){
+        const i=document.createElement("span"); const s=situacao(c,hoje);
+        i.className="cal-item"+(s==="pago"?" pago":s==="atrasado"?" atrasado":"");
+        i.textContent=c.descricao+" · "+moeda(c.valor); e.appendChild(i);
+      });
+    }
+    cal.appendChild(e);
+  });
+  const lista=ordenar(filtrar(contas,filtrosAtuais(),hoje));
+  $("resumo-lista").textContent=lista.length+" conta(s) nos filtros, total de "+moeda(soma(lista))+".";
+  const corpo=$("corpo-tabela"); corpo.textContent="";
+  $("vazio").style.display=lista.length?"none":"block";
+  lista.forEach(function(c){
+    const s=situacao(c,hoje), tr=document.createElement("tr");
+    if(s==="atrasado") tr.className="atrasada";
+    function celula(t,classe){ const td=document.createElement("td"); if(classe)td.className=classe; td.textContent=t; tr.appendChild(td); return td; }
+    celula(formatarData(c.vencimento));
+    celula(c.descricao+(c.recorrencia!=="nenhuma"?" ("+c.recorrencia+")":""));
+    celula(c.categoria,"suave");
+    const tdS=document.createElement("td"); const tag=document.createElement("span");
+    tag.className="tag"+(s==="pago"?" tag-pago":s==="atrasado"?" tag-atrasado":s==="hoje"?" tag-hoje":"");
+    tag.textContent=s==="pago"?"Pago"+(c.dataPagamento?" em "+formatarData(c.dataPagamento):""):s==="atrasado"?"Atrasado há "+diasAtraso(c,hoje)+" dia(s)":s==="hoje"?"Vence hoje":"Pendente";
+    tdS.appendChild(tag); tr.appendChild(tdS);
+    celula(c.comprovante||"Sem anotação","suave");
+    celula(moeda(c.valor),"num");
+    const tdA=document.createElement("td");
+    [["alternar",c.status==="pago"?"↩":"✓",c.status==="pago"?"Voltar para pendente":"Marcar como paga"],["editar","✎","Editar conta"],["excluir","✕","Excluir conta"]].forEach(function(a){
+      const b=document.createElement("button"); b.type="button"; b.className="acao-btn"; b.textContent=a[1];
+      b.setAttribute("aria-label",a[2]+": "+c.descricao); b.title=a[2];
+      b.addEventListener("click",function(){ agir(a[0],c.id); }); tdA.appendChild(b);
+    });
+    tr.appendChild(tdA); corpo.appendChild(tr);
+  });
+}
+function agir(acao,id){
+  const c=contas.find(function(x){return x.id===id;}); if(!c) return;
+  if(acao==="excluir"){
+    if(!confirm("Excluir a conta "+c.descricao+" de "+formatarData(c.vencimento)+"? Só esta ocorrência sai.")) return;
+    contas=contas.filter(function(x){return x.id!==id;}); avisar("Conta excluída.");
+  }else if(acao==="alternar"){
+    if(c.status==="pago"){ c.status="pendente"; c.dataPagamento=""; }
+    else{ c.status="pago"; if(!c.dataPagamento) c.dataPagamento=hojeLocal(); }
+    avisar(c.status==="pago"?"Conta marcada como paga. Anote o comprovante editando a conta, se quiser.":"Conta voltou para pendente.");
+  }else{
+    editando=id; $("titulo-form").textContent="Editar conta"; $("btn-salvar").textContent="Salvar alterações"; $("btn-cancelar").style.display="";
+    $("campo-descricao").value=c.descricao; $("campo-categoria").value=c.categoria; $("campo-valor").value=c.valor;
+    $("campo-vencimento").value=c.vencimento; $("campo-status").value=c.status; $("campo-recorrencia").value=c.recorrencia;
+    $("campo-ocorrencias").value=1; $("campo-data-pagamento").value=c.dataPagamento; $("campo-comprovante").value=c.comprovante;
+    $("painel-form").scrollIntoView({behavior:"smooth"}); return;
+  }
+  salvar(); renderizar();
+}
+function limparForm(){
+  editando=null; $("form-conta").reset(); $("campo-vencimento").value=hojeLocal(); $("campo-ocorrencias").value=1;
+  $("titulo-form").textContent="Nova conta"; $("btn-salvar").textContent="Adicionar conta"; $("btn-cancelar").style.display="none";
+}
+$("btn-cancelar").addEventListener("click",limparForm);
+$("form-conta").addEventListener("submit",function(e){
+  e.preventDefault();
+  const antiga=editando?contas.find(function(x){return x.id===editando;}):null;
+  const base=sanitizarConta({id:editando||novoId(),descricao:$("campo-descricao").value,categoria:$("campo-categoria").value,
+    valor:$("campo-valor").value,vencimento:$("campo-vencimento").value,status:$("campo-status").value,
+    dataPagamento:$("campo-data-pagamento").value,comprovante:$("campo-comprovante").value,
+    recorrencia:$("campo-recorrencia").value,serie:antiga?antiga.serie:""});
+  if(!base){ avisar("Confira a conta: nome, categoria, valor maior que zero e datas reais."); return; }
+  if(editando){
+    contas=contas.map(function(x){return x.id===editando?base:x;});
+    avisar("Conta atualizada. As outras ocorrências da série continuam como estavam.");
+  }else{
+    const novas=gerarSerie(base,$("campo-ocorrencias").value,function(){return novoId();});
+    contas=sanitizarLista(contas.concat(novas));
+    avisar(novas.length>1?novas.length+" ocorrências criadas, nenhuma além do que você pediu.":"Conta adicionada ao calendário.");
+  }
+  const p=partes(base.vencimento); calAno=p.ano; calMes=p.mes;
+  salvar(); limparForm(); renderizar();
+});
+$("btn-mes-anterior").addEventListener("click",function(){ const p=partes(adicionarMeses(montar(calAno,calMes,1),-1)); calAno=p.ano; calMes=p.mes; renderizar(); });
+$("btn-mes-seguinte").addEventListener("click",function(){ const p=partes(adicionarMeses(montar(calAno,calMes,1),1)); calAno=p.ano; calMes=p.mes; renderizar(); });
+["filtro-periodo","filtro-status","filtro-categoria","filtro-busca"].forEach(function(id){ $(id).addEventListener("input",renderizar); });
+$("btn-imprimir").addEventListener("click",function(){ window.print(); });
+$("btn-csv").addEventListener("click",function(){
+  const lista=filtrar(contas,filtrosAtuais(),hojeLocal());
+  if(!lista.length){ avisar("Nenhuma conta nos filtros atuais para exportar."); return; }
+  const blob=new Blob(["\ufeff"+gerarCSV(lista,hojeLocal())],{type:"text/csv;charset=utf-8"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="controle-de-pagamento-de-contas.csv";
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(a.href);},1000);
+  avisar("CSV exportado com as contas filtradas.");
+});
+renderizar();
+</script>
+<!-- Botão de contato WhatsApp da Luduranoficiall -->
+<style>
+.luduran-whats{position:fixed;right:18px;bottom:18px;z-index:9999;display:inline-flex;align-items:center;gap:9px;background:#25d366;color:#fff;font-size:14px;font-weight:600;text-decoration:none;padding:13px 19px;border-radius:999px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.luduran-whats svg{width:21px;height:21px;fill:#fff;flex:none}
+@media(max-width:520px){.luduran-whats{padding:14px;border-radius:50%}.luduran-whats span{display:none}}
+</style>
+<a class="luduran-whats" href="https://wa.me/5512996262600?text=Ol%C3%A1!%20Testei%20o%20Controle%20de%20Pagamento%20de%20Contas%20e%20quero%20saber%20mais." target="_blank" rel="noopener" aria-label="Falar com a Luduran no WhatsApp">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.2 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.2-4.7-4.1-4.9-4.3-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l2.1 1c.3.2.5.3.6.4 0 .1 0 .7-.2 1.2z"/></svg>
+<span>WhatsApp</span></a>
+</body>
+</html>
